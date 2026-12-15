@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="rubixdb logo.png" alt="RubixDB logo" width="560"/>
+<img src="rubixdb%20logo.png" alt="RubixDB logo" width="560"/>
 
 # RubixDB
 
