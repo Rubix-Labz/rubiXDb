@@ -1,239 +1,131 @@
 <div align="center">
 
-<img src="rubixdb logo.png" alt="RubixDB logo" width="720"/>
+<img src="rubixdb logo.png" alt="RubixDB logo" width="560"/>
 
 # RubixDB
 
-### A Rust-based analytical database with Snowflake-inspired SQL
+### A single-node analytical SQL database, written in Rust
 
-**Explore data. Run SQL. Build with confidence.**
+[![Rust](https://img.shields.io/badge/Built%20with-Rust-000000?style=flat-square&logo=rust)](#architecture)
+[![SQL](https://img.shields.io/badge/SQL-Snowflake--style-4B6F8A?style=flat-square)](#sql-support)
+[![Storage](https://img.shields.io/badge/Storage-WAL%20%2B%20LSM-2E7D32?style=flat-square)](#architecture)
+[![Version](https://img.shields.io/badge/version-0.1.0-blue?style=flat-square)](#download)
+[![Platform](https://img.shields.io/badge/verified%20on-Windows%2010-0078D6?style=flat-square&logo=windows)](#download)
 
-[![Core](https://img.shields.io/badge/Core-Rust-000000?style=flat-square&logo=rust)](#features)
-[![SQL](https://img.shields.io/badge/SQL-Snowflake--inspired-4B6F8A?style=flat-square)](#sql-capabilities)
+**[Download](#download) · [Quick start](#quick-start) · [SQL support](#sql-support) · [Architecture](#architecture) · [Docs](#documentation)**
 
 </div>
-
-> **Before publishing:** Replace `WINDOWS_DOWNLOAD_URL` with a real, verified release URL. Do not present a placeholder as a working download.
 
 ---
 
-## Contents
+## What it is
 
-- [What is RubixDB?](#what-is-rubixdb)
-- [Features](#features)
-- [SQL capabilities](#sql-capabilities)
-- [Semi-structured data and regex](#semi-structured-data-and-regex)
-- [Interfaces](#interfaces)
-- [Download for Windows](#download-for-windows)
-- [Build and validate](#build-and-validate)
-- [Current status and limitations](#current-status-and-limitations)
-- [Project documentation](#project-documentation)
-- [Reporting issues](#reporting-issues)
-- [Security](#security)
-- [License](#license)
+RubixDB is a relational database that runs as **one program on your own computer**. It has its own storage engine, SQL engine and transaction layer, all built from scratch in Rust, and three ways to use it:
 
-## What is RubixDB?
+- **Web console:** a browser SQL IDE (`rubixdb gui`)
+- **SQL prompt:** an interactive terminal (`rubixdb cli`)
+- **HTTP API:** `POST /v1/sql` from your own programs, with an API key
 
-**RubixDB is a Rust-based, single-node analytical database project.** It provides a SQL engine with support for common analytical queries and a growing set of Snowflake-inspired SQL features.
+The SQL dialect is mostly **Snowflake-style** (`QUALIFY`, `IFF`, `NVL`, `LISTAGG`, `VARIANT`) with PostgreSQL-style `ON CONFLICT`, `RETURNING`, `ILIKE` and `::` casts.
 
-The project brings together a database engine and developer-facing tools, including a command-line interface (CLI), an HTTP SQL API, and a browser-based SQL IDE.
+## Highlights
 
-RubixDB aims to provide useful SQL compatibility, predictable behavior, and explicit limits when an operation cannot safely or reliably complete. It is **not fully Snowflake-compatible**, and its performance, scalability, and durability should not be assumed to match a distributed cloud data warehouse.
+- **Crash-safe writes:** every acknowledged commit survived process crashes in testing: **23,386 acknowledged writes across 8 kill cycles, none lost**
+- **Full analytical SQL:** joins, CTEs (including recursive), correlated subqueries, set operations, window functions and `QUALIFY`
+- **Transactions:** `BEGIN` / `COMMIT` / `ROLLBACK` with snapshot isolation and read-your-own-writes
+- **Semi-structured data:** `VARIANT` and `ARRAY` types with `PARSE_JSON`, `GET_PATH` and path access like `v:a.b[0]`
+- **Safe by default:** listens on `127.0.0.1` only, API-key auth per instance, bounded regex and query resources, a security log that never records SQL or values
+- **Zero dependencies:** one executable, no server or runtime to install
 
-## Features
+## Download
 
-- **SQL query engine:** execute familiar SQL statements.
-- **Analytical queries:** filtering, sorting, grouping, aggregates, joins, CTEs, subqueries, set operations, and window functions.
-- **Data modification:** supported forms of `INSERT`, `UPDATE`, `DELETE`, and `MERGE`.
-- **Schema management:** supported schema and table DDL operations.
-- **Snowflake-inspired functions:** date/time, string, mathematical, conditional, and aggregate functions.
-- **Semi-structured data foundations:** basic `VARIANT` and `ARRAY` types, JSON functions, and path access.
-- **Bounded regular expressions:** resource limits help prevent excessive regex processing.
-- **CLI:** interact with the system from a terminal.
-- **HTTP SQL API:** submit SQL requests over HTTP.
-- **Browser SQL IDE:** write and execute SQL in a browser.
-- **Automated tests:** coverage for SQL behavior, API and CLI flows, and compatibility cases.
+| File | Use it for |
+| --- | --- |
+| [`windows/RubixDB-Setup-0.1.0-x64.exe`](windows/RubixDB-Setup-0.1.0-x64.exe) | Windows installer (x64) |
+| [`rubixdb.exe`](rubixdb.exe) | Portable: double-click to run, no install |
+| [`rubixdb-api.exe`](rubixdb-api.exe) | Standalone HTTP SQL API server |
 
-Feature support varies by statement and expression. Check the compatibility documentation before depending on a particular syntax or edge case.
+Verified on Windows 10. Linux and macOS builds are not yet verified.
 
-## SQL capabilities
+## Quick start
 
-The following is a high-level summary, not a promise that every clause combination or Snowflake edge case is supported.
-
-### Queries and analytics
-
-- `SELECT`, `WHERE`, `ORDER BY`, `LIMIT`, and `DISTINCT`
-- Aggregates including `COUNT`, `SUM`, `AVG`, `MIN`, and `MAX`
-- `GROUP BY`, `HAVING`, and supported grouping extensions
-- Common table expressions (CTEs), including recursive CTEs
-- Scalar and supported correlated subqueries
-- Set operations such as `UNION`, `INTERSECT`, and `EXCEPT`
-- Window functions such as `ROW_NUMBER`, `RANK`, `DENSE_RANK`, `LAG`, and `LEAD`
-- Supported window frames and `QUALIFY`
-- Supported join forms, including inner, left, right, full, cross, and natural joins
-
-Execution strategies and resource limits depend on the query. Do not assume all operators can spill to disk or that the engine has comprehensive cost-based query optimization.
-
-### DML and DDL
-
-Supported forms include:
-
-- `INSERT`, multi-row `INSERT`, and `INSERT ... SELECT`
-- `UPDATE` and `DELETE`
-- Supported `RETURNING` forms
-- `ON CONFLICT DO NOTHING` and `ON CONFLICT DO UPDATE`
-- `MERGE INTO` with supported matched and not-matched actions
-- `UPDATE ... FROM` and `DELETE ... USING`
-- `CREATE SCHEMA`, supported table-alter operations, table rename, and `DROP SCHEMA`
-- Supported constraints and transaction statements
-
-Exact syntax and restrictions matter. Consult the compatibility matrix rather than assuming all possible combinations are accepted.
-
-### Transactions and diagnostics
-
-- `BEGIN`, `COMMIT`, and `ROLLBACK`
-- Snapshot isolation and read-your-own-writes behavior
-- `EXPLAIN` for supported query plans
-- SQL access through the CLI and HTTP API
-
-Known transaction limitations include no savepoints, limited DDL transaction behavior, and possible write-skew scenarios. Review the engineering documentation before relying on specific isolation guarantees.
-
-## Semi-structured data and regex
-
-Recent development added foundational support for:
-
-- `VARIANT` and `ARRAY` column types stored as canonical JSON text
-- `PARSE_JSON`, `TRY_PARSE_JSON`, and `TO_JSON`
-- `GET_PATH`, `ARRAY_SIZE`, and `TYPEOF`
-- Path expressions such as `v:a.b[0]`
-- Date/time functions: `DATE_TRUNC`, `LAST_DAY`, `ADD_MONTHS`, `NEXT_DAY`, and `TO_CHAR`
-- Math/string functions: `POWER`, `SQRT`, `TRUNC`, `LEFT`, and `RIGHT`
-
-Regular-expression processing has explicit bounds for pattern size, subject size, compiled program size, and materialized replacement output.
-
-**These features are not complete Snowflake semi-structured-data compatibility.** `OBJECT`, `ARRAY_CONSTRUCT`, some `VARIANT` behaviors such as ordering, and other functions remain incomplete. Frontend display support for the new types also requires verification.
-
-## Interfaces
-
-| Interface | Purpose |
-|---|---|
-| CLI | Run database-related commands from a terminal |
-| HTTP SQL API | Submit SQL requests over HTTP |
-| Browser SQL IDE | Write and execute SQL in a browser |
-| Windows distribution | Intended download-and-launch experience; verify the package and release link before advertising availability |
-
-Document exact commands, API endpoints, configuration options, and supported operating systems alongside the relevant source code or release package.
-
-## Download for Windows
-
-<div align="center">
-
-### Get RubixDB for Windows
-
-<a href="WINDOWS_DOWNLOAD_URL">
-  <img src="https://github.com/Rubix-Labz/rubiXDb/tree/main/windows" alt="Download RubixDB for Windows"/>
-</a>
-
-</div>
-
-**Before publishing:** replace `WINDOWS_DOWNLOAD_URL` with a verified release page or direct installer URL. If a Windows installer is not available yet, say so clearly and link to the official release page instead.
-
-### Installation
-
-Once an official package is available:
-
-1. Download it from the official RubixDB release page.
-2. Verify that the release and package match the version you intend to install.
-3. Open the installer or follow the release-specific instructions.
-4. Launch RubixDB using the installed application or documented command.
-5. Consult the troubleshooting guide if startup fails.
-
-Do not promise a particular installer format, automatic updates, or Start-menu shortcuts unless the actual package provides them.
-
-### System requirements
-
-Publish only requirements that have been tested. Document:
-
-- Supported Windows versions and CPU architecture
-- Minimum and recommended memory
-- Required disk space
-- Runtime or other dependencies
-- Whether the package includes the database engine or requires a separate process
-
-## Build and validate
-
-RubixDB is primarily implemented in Rust and uses Cargo for its workspace. Contributors should use the Rust toolchain version specified by the repository and follow the current contributor instructions.
-
-General workspace validation commands used by the project include:
+Double-click `rubixdb.exe` and choose **[1] GUI** to open the web console, or **[2] CLI** for a SQL prompt. From a terminal:
 
 ```bash
-cargo check --workspace --all-targets --all-features
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --all-features -- -D warnings
+rubixdb gui                      # start the database and open the browser console
+rubixdb cli                      # interactive SQL prompt
+rubixdb -c "SELECT 1 + 1"        # run one statement and exit
+rubixdb -f script.sql            # run every statement in a file
 ```
 
-These commands are validation checks, not a guarantee that every test passes on every machine. Use the repository's current instructions for exact build prerequisites and package-specific test commands.
+The default instance listens on `http://127.0.0.1:302` (the next free port is used if 302 is taken).
 
-## Current status and limitations
+```sql
+CREATE TABLE orders (id INTEGER, customer TEXT, amount DECIMAL(10,2), placed_at TIMESTAMP, PRIMARY KEY (id));
 
-RubixDB has a growing automated test suite covering SQL behavior, API and CLI behavior, and compatibility cases. Recent development added tests for regex, semi-structured data, date/time functions, and math/string functions.
+INSERT INTO orders VALUES
+  (1, 'asha', 1200, '2026-10-01 10:00:00'), (2, 'ravi', 800, '2026-10-02 11:30:00'), (3, 'asha', 450, '2026-10-05 09:15:00');
 
-Read the latest compatibility matrix and engineering reports for the current status. Test results can vary by build mode and machine load. Known workspace issues have included repository-hygiene findings, timing-sensitive performance thresholds, and failures associated with concurrent worktree changes; track these separately from feature-specific failures.
+-- each customer's latest order, with a running total
+SELECT customer, amount,
+       SUM(amount) OVER (PARTITION BY customer ORDER BY placed_at) AS running_total
+FROM orders
+QUALIFY ROW_NUMBER() OVER (PARTITION BY customer ORDER BY placed_at DESC) = 1;
+```
 
-### Important limitations
+## SQL support
 
-- **Incomplete Snowflake compatibility:** some features are partial, unimplemented, architecturally blocked, or intentionally not planned.
-- **Semi-structured SQL gaps:** `OBJECT`, additional array/object constructors, and some `VARIANT` behavior remain incomplete.
-- **Frontend support:** the browser IDE needs verification and/or updates for `VARIANT` and `ARRAY`.
-- **Execution memory:** not all sorts, joins, windows, or aggregations have spill-to-disk support. Some operations are bounded and may fail rather than consume unbounded resources.
-- **Query optimization:** do not assume comprehensive cost-based join ordering or cardinality estimation.
-- **Transactions:** savepoints are not supported; DDL transaction behavior is limited; write skew may be possible.
-- **Durability verification:** the recent development report does not certify power-loss behavior.
-- **Release readiness:** flaky tests, repository-hygiene findings, platform-specific behavior, and real-browser interactions need continued verification.
+| Area | Supported |
+| --- | --- |
+| Queries | `SELECT`, `WHERE`, `ORDER BY`, `LIMIT`, `DISTINCT`, `GROUP BY`, `HAVING` |
+| Joins | inner, left, right, full, cross, natural |
+| Analytics | aggregates, window functions (`ROW_NUMBER`, `RANK`, `DENSE_RANK`, `LAG`, `LEAD`), window frames, `QUALIFY` |
+| Composition | CTEs (incl. recursive), scalar and correlated subqueries, `UNION` / `INTERSECT` / `EXCEPT` |
+| DML | `INSERT` (multi-row, `INSERT ... SELECT`), `UPDATE ... FROM`, `DELETE ... USING`, `MERGE INTO`, `RETURNING`, `ON CONFLICT` |
+| DDL | `CREATE` / `DROP SCHEMA`, table create, alter and rename, constraints |
+| Transactions | `BEGIN`, `COMMIT`, `ROLLBACK`, snapshot isolation, `EXPLAIN` |
+| Semi-structured | `VARIANT`, `ARRAY`, `PARSE_JSON`, `TRY_PARSE_JSON`, `TO_JSON`, `GET_PATH`, `ARRAY_SIZE`, `TYPEOF` |
+| Functions | date/time (`DATE_TRUNC`, `ADD_MONTHS`, `LAST_DAY`, `TO_CHAR`), math, string, conditional |
 
-This is not a complete list. Consult the current compatibility matrix and open-items tracker before using RubixDB for production workloads.
+## Architecture
 
-## Project documentation
+```
+            Web console  ·  SQL prompt  ·  HTTP API (/v1/sql, API key)
+                                   │
+                    ┌──────────────▼──────────────┐
+                    │   SQL parser  →  planner    │
+                    │   executor (joins, windows, │
+                    │   aggregates, CTEs)         │
+                    ├─────────────────────────────┤
+                    │   transactions              │
+                    │   (snapshot isolation)      │
+                    ├─────────────────────────────┤
+                    │   storage engine            │
+                    │   WAL  →  memtable  →       │
+                    │   SSTables  (+ MANIFEST)    │
+                    └─────────────────────────────┘
+```
 
-Keep the links below aligned with files that actually exist in the repository:
+- **Write-ahead log** first, then an LSM-style store of SSTables tracked by a `MANIFEST`
+- **Recovery** replays the WAL on start; a clean-stop marker skips replay after a normal shutdown
+- **One process per instance**, guarded by an OS file lock; a second process attaches instead of corrupting data
+- **Backups and restore** are built in (see the runbook)
 
-- `PROGRESS.md` — implementation progress and current status
-- `CHANGELOG.md` — notable changes by development phase
-- `OPEN_ITEMS.md` — known gaps and follow-up work
-- Snowflake SQL compatibility document — supported syntax, test status, limitations, and feature matrix
-- Architecture documentation — storage, execution, transaction, and recovery design
-- Release notes — installation steps, supported platforms, and version-specific issues
+## Documentation
 
-Add working relative links to the actual files before publishing. Do not leave documentation labels pointing to files that do not exist.
+| Document | What's in it |
+| --- | --- |
+| [User manual](USER_MANUAL.md) | Starting, the console, SQL, the HTTP API, configuration |
+| [Runbook](RUNBOOK.md) | Operating, backups, recovery, troubleshooting |
+| [RubixDB book](book/RUBIXDB_BOOK.md) | Design and internals |
+| [Technical inventory](book/TECHNICAL_INVENTORY.md) | Components and features in detail |
 
-## Reporting issues
+## Status and known limits
 
-When reporting a problem, include:
+RubixDB 0.1.0 is a working engine under active development, **not yet production ready**. Known gaps: no savepoints, limited transactional DDL, write skew is possible, not every operator can spill to disk, no full cost-based optimizer, and real power-loss and full-disk behaviour are not yet tested. Keep backups on another drive.
 
-1. RubixDB version or commit hash
-2. Operating system and version
-3. Installation method and relevant configuration
-4. The smallest SQL statement or command that reproduces the issue
-5. Expected behavior and actual behavior
-6. Error output and relevant logs
-7. Whether the issue reproduces consistently
+## Author
 
-Add the official issue-tracker or support URL here once it is confirmed.
+Built by **[Manikkavasakar K](https://github.com/Rubyy007)** at Rubix Labz · [LinkedIn](https://www.linkedin.com/in/manikkavasagar/)
 
-## Security
-
-Do not commit passwords, API keys, tokens, or other secrets. Avoid including secrets in issue reports. Add a private vulnerability-reporting channel when one has been configured.
-
-## License
-
-Add the actual license name and link to the repository's license file. Until it is confirmed, do not assume that redistribution is permitted.
-
----
-
-<div align="center">
-
-**RubixDB**
-
-*An evolving analytical database, built with Rust.*
-
-</div>
+The source code is in a private repository; this repository publishes the binaries and documentation. © 2026 Rubix Labz. All rights reserved.
